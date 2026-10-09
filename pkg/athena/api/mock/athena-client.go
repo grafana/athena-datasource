@@ -1,8 +1,10 @@
 package mock
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/athena"
@@ -27,6 +29,7 @@ type MockAthenaClient struct {
 	TableMetadataList      []string
 	Columns                []string
 	Cancelled              bool
+	ResultStream           []byte
 }
 
 func (m *MockAthenaClient) GetQueryExecution(_ context.Context, input *athena.GetQueryExecutionInput, _ ...func(*athena.Options)) (*athena.GetQueryExecutionOutput, error) {
@@ -77,6 +80,9 @@ func (m *MockAthenaClient) GetQueryExecution(_ context.Context, input *athena.Ge
 				State: athenatypes.QueryExecutionStateRunning,
 			},
 		}
+	}
+	if m.WorkgroupEngineVersion != "" {
+		output.QueryExecution.EngineVersion = &athenatypes.EngineVersion{EffectiveEngineVersion: aws.String(m.WorkgroupEngineVersion)}
 	}
 	return output, nil
 }
@@ -136,6 +142,13 @@ func (m *MockAthenaClient) GetQueryResults(_ context.Context, input *athena.GetQ
 	}
 
 	return output, nil
+}
+
+func (m *MockAthenaClient) GetQueryResultStream(_ context.Context, input *athena.GetQueryResultStreamInput, _ ...func(*athena.Options)) (*athena.GetQueryResultStreamOutput, error) {
+	if *input.QueryExecutionId == FAKE_ERROR {
+		return nil, errors.New(FAKE_ERROR)
+	}
+	return &athena.GetQueryResultStreamOutput{Body: io.NopCloser(bytes.NewReader(m.ResultStream))}, nil
 }
 
 func (m *MockAthenaClient) ListDataCatalogs(_ context.Context, _ *athena.ListDataCatalogsInput, _ ...func(*athena.Options)) (*athena.ListDataCatalogsOutput, error) {

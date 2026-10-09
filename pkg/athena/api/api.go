@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 
 	athenatypes "github.com/aws/aws-sdk-go-v2/service/athena/types"
 	"github.com/grafana/athena-datasource/pkg/athena/api/mock"
@@ -30,19 +31,29 @@ type Client interface {
 	athena.ListTableMetadataAPIClient
 
 	GetTableMetadata(context.Context, *athena.GetTableMetadataInput, ...func(*athena.Options)) (*athena.GetTableMetadataOutput, error)
+	GetQueryResultStream(context.Context, *athena.GetQueryResultStreamInput, ...func(*athena.Options)) (*athena.GetQueryResultStreamOutput, error)
 }
+
+// EffectiveEngineVersion identifies an Athena workgroup's effective query engine.
+type EffectiveEngineVersion string
+
+const EffectiveEngineVersionDuckDB EffectiveEngineVersion = "DuckDB"
 
 var _ Client = &mock.MockAthenaClient{}
 
 var newAWSConfigProvider = awsauth.NewConfigProvider
 
 type API struct {
-	Client   Client
-	settings *models.AthenaDataSourceSettings
+	Client        Client
+	settings      *models.AthenaDataSourceSettings
+	engineVersion *atomic.Pointer[EffectiveEngineVersion]
 }
 
-func New(ctx context.Context, settings sqlModels.Settings) (api.AWSAPI, error) {
+func New(ctx context.Context, settings sqlModels.Settings, engineVersion *atomic.Pointer[EffectiveEngineVersion]) (api.AWSAPI, error) {
 	athenaSettings := settings.(*models.AthenaDataSourceSettings)
+	if engineVersion == nil {
+		engineVersion = &atomic.Pointer[EffectiveEngineVersion]{}
+	}
 
 	httpClientProvider := sdkhttpclient.NewProvider()
 	httpClientOptions, err := athenaSettings.Config.HTTPClientOptions(ctx)
@@ -79,7 +90,7 @@ func New(ctx context.Context, settings sqlModels.Settings) (api.AWSAPI, error) {
 		return nil, backend.DownstreamError(err)
 	}
 
-	return &API{Client: athena.NewFromConfig(cfg), settings: athenaSettings}, nil
+	return &API{Client: athena.NewFromConfig(cfg), settings: athenaSettings, engineVersion: engineVersion}, nil
 }
 
 func (c *API) Execute(ctx context.Context, input *api.ExecuteQueryInput) (*api.ExecuteQueryOutput, error) {
@@ -134,6 +145,10 @@ func (c *API) Status(ctx context.Context, output *api.ExecuteQueryOutput) (*api.
 	})
 	if err != nil {
 		return nil, backend.DownstreamError(fmt.Errorf("%w: %v", api.ErrorExecute, err))
+	}
+	if version := statusResp.QueryExecution.EngineVersion; version != nil && version.EffectiveEngineVersion != nil && c.engineVersion != nil {
+		effectiveVersion := EffectiveEngineVersion(*version.EffectiveEngineVersion)
+		c.engineVersion.Store(&effectiveVersion)
 	}
 
 	var finished bool
@@ -365,6 +380,17 @@ func (c *API) Columns(ctx context.Context, options sqlds.Options) ([]string, err
 
 func workgroupEngineSupportsResultReuse(version string) bool {
 	return version != "Athena engine version 2"
+}
+
+func (c *API) EffectiveEngineVersion() EffectiveEngineVersion {
+	if c.engineVersion == nil {
+		return ""
+	}
+	version := c.engineVersion.Load()
+	if version == nil {
+		return ""
+	}
+	return *version
 }
 
 func getExecuteError(err error) error {

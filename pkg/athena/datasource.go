@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"sync/atomic"
 
 	"github.com/grafana/athena-datasource/pkg/athena/api"
 	"github.com/grafana/athena-datasource/pkg/athena/driver"
@@ -29,6 +30,9 @@ type athenaQueryArgs struct {
 
 type AthenaDatasource struct {
 	awsDS datasource.AWSClient
+	// engineVersion caches the configured workgroup's effective engine version.
+	// A nil pointer means it has not been resolved yet.
+	engineVersion atomic.Pointer[api.EffectiveEngineVersion]
 }
 
 type AthenaDatasourceIface interface {
@@ -46,14 +50,16 @@ type AthenaDatasourceIface interface {
 
 // Loader fulfills the datasource.Loader interface from grafana-aws-sdk. This
 // replaces the former approach of passing around functions.
-type Loader struct{}
+type Loader struct {
+	engineVersion *atomic.Pointer[api.EffectiveEngineVersion]
+}
 
 func (l Loader) LoadSettings(ctx context.Context) sqlModels.Settings {
 	return models.New(ctx)
 }
 
 func (l Loader) LoadAPI(ctx context.Context, settings sqlModels.Settings) (sqlAPI.AWSAPI, error) {
-	return api.New(ctx, settings)
+	return api.New(ctx, settings, l.engineVersion)
 }
 
 func (l Loader) LoadDriver(ctx context.Context, awsapi sqlAPI.AWSAPI) (awsDriver.Driver, error) {
@@ -66,7 +72,9 @@ func (l Loader) LoadAsyncDriver(ctx context.Context, awsapi sqlAPI.AWSAPI) (asyn
 }
 
 func New() AthenaDatasourceIface {
-	return &AthenaDatasource{awsDS: datasource.New(Loader{})}
+	s := &AthenaDatasource{}
+	s.awsDS = datasource.New(Loader{engineVersion: &s.engineVersion})
+	return s
 }
 
 func (s *AthenaDatasource) Settings(_ context.Context, _ backend.DataSourceInstanceSettings) sqlds.DriverSettings {
@@ -110,8 +118,8 @@ func (s *AthenaDatasource) GetAsyncDB(ctx context.Context, config backend.DataSo
 	return s.awsDS.GetAsyncDB(ctx, config.ID, args)
 }
 
-func (s *AthenaDatasource) Converters() (sc []sqlutil.Converter) {
-	return sc
+func (s *AthenaDatasource) Converters() []sqlutil.Converter {
+	return []sqlutil.Converter{driver.Uint64Converter()}
 }
 
 func (s *AthenaDatasource) getAPI(ctx context.Context, options sqlds.Options) (*api.API, error) {

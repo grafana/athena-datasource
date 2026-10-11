@@ -30,6 +30,7 @@ type MockAthenaClient struct {
 	Columns                []string
 	Cancelled              bool
 	ResultStream           []byte
+	RequestedWorkgroup     string
 }
 
 func (m *MockAthenaClient) GetQueryExecution(_ context.Context, input *athena.GetQueryExecutionInput, _ ...func(*athena.Options)) (*athena.GetQueryExecutionOutput, error) {
@@ -87,7 +88,8 @@ func (m *MockAthenaClient) GetQueryExecution(_ context.Context, input *athena.Ge
 	return output, nil
 }
 
-func (m *MockAthenaClient) GetWorkGroup(_ context.Context, _ *athena.GetWorkGroupInput, _ ...func(*athena.Options)) (*athena.GetWorkGroupOutput, error) {
+func (m *MockAthenaClient) GetWorkGroup(_ context.Context, input *athena.GetWorkGroupInput, _ ...func(*athena.Options)) (*athena.GetWorkGroupOutput, error) {
+	m.RequestedWorkgroup = aws.ToString(input.WorkGroup)
 	output := &athena.GetWorkGroupOutput{
 		WorkGroup: &athenatypes.WorkGroup{
 			Configuration: &athenatypes.WorkGroupConfiguration{

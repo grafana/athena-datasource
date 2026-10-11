@@ -71,10 +71,26 @@ func (l Loader) LoadAsyncDriver(ctx context.Context, awsapi sqlAPI.AWSAPI) (asyn
 	return driver.New(ctx, awsapi)
 }
 
-func New() AthenaDatasourceIface {
+func New() *AthenaDatasource {
 	s := &AthenaDatasource{}
 	s.awsDS = datasource.New(Loader{engineVersion: &s.engineVersion})
 	return s
+}
+
+// ResolveEngine looks up the configured workgroup's effective engine version once per
+// instance so Macros can expand into the matching SQL dialect. It must run before the
+// query is interpolated, which happens before any driver method receives a context.
+func (s *AthenaDatasource) ResolveEngine(ctx context.Context) error {
+	if s.engineVersion.Load() != nil {
+		return nil
+	}
+	version, err := s.WorkgroupEngineVersion(ctx, sqlds.Options{})
+	if err != nil {
+		return err
+	}
+	effectiveVersion := api.EffectiveEngineVersion(version)
+	s.engineVersion.Store(&effectiveVersion)
+	return nil
 }
 
 func (s *AthenaDatasource) Settings(_ context.Context, _ backend.DataSourceInstanceSettings) sqlds.DriverSettings {

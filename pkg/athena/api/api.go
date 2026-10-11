@@ -37,7 +37,10 @@ type Client interface {
 // EffectiveEngineVersion identifies an Athena workgroup's effective query engine.
 type EffectiveEngineVersion string
 
-const EffectiveEngineVersionDuckDB EffectiveEngineVersion = "DuckDB"
+const (
+	EffectiveEngineVersionDuckDB   EffectiveEngineVersion = "DuckDB"
+	EffectiveEngineVersionAthenaV3 EffectiveEngineVersion = "Athena engine version 3"
+)
 
 var _ Client = &mock.MockAthenaClient{}
 
@@ -324,6 +327,9 @@ func (c *API) Workgroups(ctx context.Context) ([]string, error) {
 
 func (c *API) WorkgroupEngineVersion(ctx context.Context, options sqlds.Options) (string, error) {
 	workgroup := c.getOptionWithDefault(options, "workgroup")
+	if workgroup == "" {
+		workgroup = c.settings.WorkGroup
+	}
 	out, err := c.Client.GetWorkGroup(ctx, &athena.GetWorkGroupInput{WorkGroup: aws.String(workgroup)})
 	if err != nil {
 		return "", err

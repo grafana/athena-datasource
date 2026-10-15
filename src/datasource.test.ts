@@ -152,6 +152,29 @@ describe('AthenaDatasource', () => {
     });
   });
 
+  describe('isDuckDBEngine()', () => {
+    it('should be false for Athena v3', async () => {
+      expect(await ctx.ds.isDuckDBEngine()).toBe(false);
+    });
+
+    it('should be true for DuckDB', async () => {
+      ctx.ds.postResource = jest.fn().mockResolvedValue('DuckDB');
+      expect(await ctx.ds.isDuckDBEngine()).toBe(true);
+    });
+
+    it('should fetch the engine version once for both result reuse and engine check', async () => {
+      await ctx.ds.isResultReuseSupported();
+      await ctx.ds.isDuckDBEngine();
+      expect(ctx.ds.postResource).toHaveBeenCalledTimes(1);
+    });
+
+    it('should be false without fetching when no workgroup is configured', async () => {
+      ctx.ds.workgroup = '';
+      expect(await ctx.ds.isDuckDBEngine()).toBe(false);
+      expect(ctx.ds.postResource).not.toHaveBeenCalled();
+    });
+  });
+
   describe('When building queries', () => {
     jest.spyOn(runtime, 'getTemplateSrv').mockImplementation(() => ({
       getVariables: mockGetVariables,

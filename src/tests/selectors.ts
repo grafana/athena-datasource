@@ -50,6 +50,7 @@ export const Components = {
     TableView: {
       input: 'toggle-table-view',
     },
+    engineInfo: 'data-testid Query editor engine info',
   },
   RefreshPicker: {
     runButton: 'RefreshPicker run button',

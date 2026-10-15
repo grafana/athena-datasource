@@ -9,7 +9,7 @@ import {
   QueryEditorFieldType,
   SelectableFormatOptions,
 } from './types';
-import { CollapsableSection, useStyles2 } from '@grafana/ui';
+import { Alert, CollapsableSection, useStyles2 } from '@grafana/ui';
 import { FormatSelect, ResourceSelector } from '@grafana/aws-sdk';
 import { selectors } from 'tests/selectors';
 import { appendTemplateVariables } from 'utils';
@@ -23,13 +23,15 @@ type Props = QueryEditorProps<DataSource, AthenaQuery, AthenaDataSourceOptions> 
 
 export function QueryEditorForm(props: Props) {
   const [resultReuseSupported, setResultReuseSupported] = useState(false);
+  const [isDuckDB, setIsDuckDB] = useState(false);
   const styles = useStyles2(getStyles);
 
   useEffect(() => {
-    const getIsResultReuseSupported = async () => {
+    const getEngineInfo = async () => {
       setResultReuseSupported(await props.datasource.isResultReuseSupported());
+      setIsDuckDB(await props.datasource.isDuckDBEngine());
     };
-    getIsResultReuseSupported();
+    getEngineInfo();
   }, [props.datasource]);
   const queryWithDefaults = {
     ...defaultQuery,
@@ -217,7 +219,7 @@ export function QueryEditorForm(props: Props) {
             label={
               <p className={styles.collapseTitle}>
                 Query result reuse{' '}
-                {!resultReuseSupported && <span className={styles.optional}>(engine version 3 only)</span>}
+                {!resultReuseSupported && <span className={styles.optional}>(engine version 3 or later)</span>}
               </p>
             }
             isOpen={!!props.query.connectionArgs?.resultReuseEnabled}
@@ -228,6 +230,16 @@ export function QueryEditorForm(props: Props) {
       </EditorRow>
       <EditorRow>
         <div className={styles.sqlEditor}>
+          {isDuckDB && (
+            <Alert
+              severity="info"
+              title="The configured workgroup uses DuckDB. Write queries in DuckDB SQL."
+              data-testid={selectors.components.QueryEditor.engineInfo}
+            >
+              Format arguments to $__timeFilter, $__timeGroup and $__parseTime use strftime patterns, e.g.
+              &apos;%Y-%m-%d %H:%M:%S&apos;.
+            </Alert>
+          )}
           <SQLEditor query={props.query} onChange={props.onChange} datasource={props.datasource} />
         </div>
       </EditorRow>

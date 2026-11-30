@@ -49,20 +49,28 @@ export function ConfigEditor(props: Props) {
     });
     return res;
   };
-  // Databases
+  // Databases and workgroups accept typed values, so a role that is not allowed
+  // to list them gets an empty menu instead of an unhandled error.
   const fetchDatabases = async () => {
-    const loadedDatabases: string[] = await getBackendSrv().post(resourcesURL + '/databases', {
-      region: defaultKey,
-      catalog: props.options.jsonData.catalog,
-    });
-    return loadedDatabases;
+    try {
+      const loadedDatabases: string[] = await getBackendSrv().post(resourcesURL + '/databases', {
+        region: defaultKey,
+        catalog: props.options.jsonData.catalog,
+      });
+      return loadedDatabases;
+    } catch {
+      return [];
+    }
   };
-  // Workgroups
   const fetchWorkgroups = async () => {
-    const loadedWorkgroups: string[] = await getBackendSrv().post(resourcesURL + '/workgroups', {
-      region: defaultKey,
-    });
-    return loadedWorkgroups;
+    try {
+      const loadedWorkgroups: string[] = await getBackendSrv().post(resourcesURL + '/workgroups', {
+        region: defaultKey,
+      });
+      return loadedWorkgroups;
+    } catch {
+      return [];
+    }
   };
 
   const fetchExternalId = useCallback(async () => {
@@ -151,6 +159,7 @@ export function ConfigEditor(props: Props) {
             label={selectors.components.ConfigEditor.database.input}
             dependencies={[props.options.jsonData.catalog || '']}
             saveOptions={saveOptions}
+            allowCustomValue
           />
         </Field>
         <Field
@@ -166,6 +175,7 @@ export function ConfigEditor(props: Props) {
             fetch={fetchWorkgroups}
             label={selectors.components.ConfigEditor.workgroup.input}
             saveOptions={saveOptions}
+            allowCustomValue
           />
         </Field>
         <Field

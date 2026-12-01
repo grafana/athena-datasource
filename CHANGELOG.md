@@ -6,7 +6,7 @@
 - Fix a security vulnerability in glob in [#926](https://github.com/grafana/athena-datasource/pull/926)
 - Fix CVEs in moment, ip-address and fast-uri in [#927](https://github.com/grafana/athena-datasource/pull/927)
 - Update backend dependencies in [#922](https://github.com/grafana/athena-datasource/pull/922) and [#928](https://github.com/grafana/athena-datasource/pull/928)
-- Fix CVEs in smol-toml and postcss-selector-parser in [#939](https://github.com/grafana/athena-datasource/pull/939)
+- Fix CVEs in the TOML and postcss-selector-parser dependencies in [#939](https://github.com/grafana/athena-datasource/pull/939)
 - Update plugin CI workflows to v12.1.1 in [#940](https://github.com/grafana/athena-datasource/pull/940)
 
 ## 3.4.2

@@ -65,6 +65,9 @@ func (c *conn) CancelQuery(ctx context.Context, queryID string) error {
 }
 
 func (c *conn) GetRows(ctx context.Context, queryID string) (driver.Rows, error) {
+	if c.api.EffectiveEngineVersion() == api.EffectiveEngineVersionDuckDB {
+		return NewArrowRows(ctx, c.api.Client, queryID)
+	}
 	return NewRows(ctx, c.api.Client, queryID)
 }
 

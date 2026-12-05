@@ -5,7 +5,7 @@ import { config, getBackendSrv } from '@grafana/runtime';
 import { AwsAuthType, ConfigSelect, ConnectionConfig, Divider } from '@grafana/aws-sdk';
 import { selectors } from 'tests/selectors';
 import { ConfigSection, DataSourceDescription } from '@grafana/plugin-ui';
-import { Field, Input, SecureSocksProxySettings, useStyles2 } from '@grafana/ui';
+import { Alert, Field, Input, SecureSocksProxySettings, useStyles2 } from '@grafana/ui';
 import { gte } from 'semver';
 import { css } from '@emotion/css';
 
@@ -168,6 +168,7 @@ export function ConfigEditor(props: Props) {
             saveOptions={saveOptions}
           />
         </Field>
+        <Alert severity="warning" title="Output Location is ignored for DuckDB workgroups." />
         <Field
           label={selectors.components.ConfigEditor.OutputLocation.input}
           description="Optional. If not specified, the default query result location from the Workgroup configuration will be used."

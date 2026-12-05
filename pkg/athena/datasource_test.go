@@ -17,6 +17,7 @@ import (
 
 type mockClient struct {
 	wasCalledWith sqlds.Options
+	api           sqlAPI.AWSAPI
 }
 
 func (m *mockClient) Init(_ backend.DataSourceInstanceSettings) {}
@@ -30,6 +31,9 @@ func (m *mockClient) GetAsyncDB(_ context.Context, _ int64, options sqlds.Option
 }
 func (m *mockClient) GetAPI(_ context.Context, _ int64, options sqlds.Options) (sqlAPI.AWSAPI, error) {
 	m.wasCalledWith = options
+	if m.api != nil {
+		return m.api, nil
+	}
 	return nil, errors.New("fake api error")
 }
 

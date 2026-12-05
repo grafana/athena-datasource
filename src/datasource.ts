@@ -14,6 +14,7 @@ export class DataSource extends DatasourceWithAsyncBackend<AthenaQuery, AthenaDa
   defaultDatabase = '';
   workgroup = '';
   resultReuseSupported: boolean | undefined;
+  workgroupEngineVersion: string | undefined;
 
   constructor(
     instanceSettings: DataSourceInstanceSettings<AthenaDataSourceOptions>,
@@ -36,7 +37,7 @@ export class DataSource extends DatasourceWithAsyncBackend<AthenaQuery, AthenaDa
       return this.resultReuseSupported;
     }
 
-    const version = await this.getWorkgroupEngineVersion();
+    const version = await this.getCachedWorkgroupEngineVersion();
     this.resultReuseSupported = this.workgroupEngineSupportsResultReuse(version);
 
     return this.resultReuseSupported;
@@ -44,6 +45,18 @@ export class DataSource extends DatasourceWithAsyncBackend<AthenaQuery, AthenaDa
 
   workgroupEngineSupportsResultReuse(version: string) {
     return version !== 'Athena engine version 2';
+  }
+
+  // True when the configured workgroup uses DuckDB; false when no workgroup is set.
+  async isDuckDBEngine(): Promise<boolean> {
+    return !!this.workgroup && (await this.getCachedWorkgroupEngineVersion()) === 'DuckDB';
+  }
+
+  private async getCachedWorkgroupEngineVersion() {
+    if (this.workgroupEngineVersion === undefined) {
+      this.workgroupEngineVersion = await this.getWorkgroupEngineVersion();
+    }
+    return this.workgroupEngineVersion;
   }
 
   annotations = annotationSupport;

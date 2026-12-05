@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryEditorForm } from './QueryEditorForm';
 import { mockDatasource, mockQuery } from './__mocks__/datasource';
@@ -33,6 +33,8 @@ const props = {
 beforeEach(() => {
   ds.getResource = jest.fn().mockResolvedValue([]);
   ds.postResource = jest.fn().mockResolvedValue([]);
+  ds.workgroup = '';
+  ds.workgroupEngineVersion = undefined;
 });
 
 describe('QueryEditor', () => {
@@ -180,5 +182,19 @@ describe('QueryEditor', () => {
   it('should update query with defaults on mount', () => {
     render(<QueryEditorForm {...props} />);
     expect(props.onChange).toHaveBeenCalledWith({ ...defaultQuery, ...props.query });
+  });
+  it('should show an info alert for a DuckDB workgroup', async () => {
+    ds.workgroup = 'wg';
+    ds.postResource = jest.fn().mockResolvedValue('DuckDB');
+    render(<QueryEditorForm {...props} />);
+    const alert = await screen.findByTestId(selectors.components.QueryEditor.engineInfo);
+    expect(alert).toHaveTextContent('The configured workgroup uses DuckDB. Write queries in DuckDB SQL.');
+  });
+  it('should show nothing for an Athena v3 workgroup', async () => {
+    ds.workgroup = 'wg';
+    ds.postResource = jest.fn().mockResolvedValue('Athena engine version 3');
+    render(<QueryEditorForm {...props} />);
+    await waitFor(() => expect(ds.postResource).toHaveBeenCalled());
+    expect(screen.queryByTestId(selectors.components.QueryEditor.engineInfo)).not.toBeInTheDocument();
   });
 });

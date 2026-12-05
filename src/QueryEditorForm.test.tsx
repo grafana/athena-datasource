@@ -105,6 +105,22 @@ describe('QueryEditor', () => {
     expect(onRunQuery).not.toHaveBeenCalled();
   });
 
+  it('should accept a typed database when the database list is empty', async () => {
+    const onChange = jest.fn();
+    ds.getDatabases = jest.fn().mockResolvedValue([]);
+    render(<QueryEditorForm {...props} onChange={onChange} onRunQuery={jest.fn()} />);
+
+    const selectEl = screen.getByLabelText(selectors.components.ConfigEditor.database.input);
+    await userEvent.click(selectEl);
+    await userEvent.type(selectEl, 'restricted-db');
+    await userEvent.keyboard('{Enter}');
+
+    expect(onChange).toHaveBeenCalledWith({
+      ...q,
+      connectionArgs: { ...q.connectionArgs, database: 'restricted-db' },
+    });
+  });
+
   it('should request select tables and not execute the query', async () => {
     const onChange = jest.fn();
     const onRunQuery = jest.fn();

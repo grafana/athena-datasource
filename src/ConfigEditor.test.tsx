@@ -18,6 +18,12 @@ jest.mock('@grafana/runtime', () => ({
 }));
 
 const resourceName = 'foo';
+
+const typeCustomValue = async (selectEl: HTMLElement, value: string) => {
+  await userEvent.click(selectEl);
+  await userEvent.type(selectEl, value);
+  await userEvent.keyboard('{Enter}');
+};
 const props = mockDatasourceOptions;
 
 const setUpMockBackendServer = (mockBackendSrv: { put: () => void; post: () => void }) => {
@@ -82,6 +88,45 @@ describe('ConfigEditor', () => {
     expect(onChange).toHaveBeenCalledWith({
       ...props.options,
       jsonData: { ...props.options.jsonData, workgroup: resourceName },
+    });
+  });
+
+  it.each([
+    ['database', selectors.components.ConfigEditor.database.input],
+    ['workgroup', selectors.components.ConfigEditor.workgroup.input],
+  ])('should accept a typed %s when the resource list is empty', async (resource, label) => {
+    setUpMockBackendServer({
+      put: jest.fn().mockResolvedValue({ datasource: {} }),
+      post: jest.fn().mockResolvedValue([]),
+    });
+
+    const onChange = jest.fn();
+    render(<ConfigEditor {...props} onOptionsChange={onChange} />);
+
+    const selectEl = screen.getByLabelText(label);
+    await typeCustomValue(selectEl, 'restricted-name');
+
+    expect(onChange).toHaveBeenCalledWith({
+      ...props.options,
+      jsonData: { ...props.options.jsonData, [resource]: 'restricted-name' },
+    });
+  });
+
+  it('should accept a typed database when listing databases is denied', async () => {
+    setUpMockBackendServer({
+      put: jest.fn().mockResolvedValue({ datasource: {} }),
+      post: jest.fn().mockRejectedValue(new Error('AccessDeniedException')),
+    });
+
+    const onChange = jest.fn();
+    render(<ConfigEditor {...props} onOptionsChange={onChange} />);
+
+    const selectEl = screen.getByLabelText(selectors.components.ConfigEditor.database.input);
+    await typeCustomValue(selectEl, 'restricted-db');
+
+    expect(onChange).toHaveBeenCalledWith({
+      ...props.options,
+      jsonData: { ...props.options.jsonData, database: 'restricted-db' },
     });
   });
 

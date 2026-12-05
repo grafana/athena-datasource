@@ -161,6 +161,7 @@ export function QueryEditorForm(props: Props) {
               default={props.datasource.defaultDatabase}
               dependencies={[queryWithDefaults.connectionArgs.catalog]}
               label={selectors.components.ConfigEditor.database.input}
+              allowCustomValue
             />
           </EditorField>
           <EditorField

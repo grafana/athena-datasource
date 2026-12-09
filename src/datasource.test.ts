@@ -139,13 +139,20 @@ describe('AthenaDatasource', () => {
   });
 
   describe('isResultReuseSupported()', () => {
-    it('should support result reuse if athena engine version is greater than or equal to 3', async () => {
+    it('should support result reuse for Athena engine version 3', async () => {
       const workgroupEngineVersionResponse = await ctx.ds.isResultReuseSupported();
       expect(workgroupEngineVersionResponse).toBeTruthy();
     });
 
-    it('should not support result reuse if athena engine version is 2', async () => {
+    it('should not support result reuse if Athena engine version is 2', async () => {
       ctx.ds.postResource = jest.fn().mockResolvedValue('Athena engine version 2');
+
+      const workgroupEngineVersionResponse = await ctx.ds.isResultReuseSupported();
+      expect(workgroupEngineVersionResponse).toBeFalsy();
+    });
+
+    it('should not support result reuse for DuckDB', async () => {
+      ctx.ds.postResource = jest.fn().mockResolvedValue('DuckDB');
 
       const workgroupEngineVersionResponse = await ctx.ds.isResultReuseSupported();
       expect(workgroupEngineVersionResponse).toBeFalsy();

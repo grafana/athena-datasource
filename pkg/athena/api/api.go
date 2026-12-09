@@ -385,7 +385,7 @@ func (c *API) Columns(ctx context.Context, options sqlds.Options) ([]string, err
 }
 
 func workgroupEngineSupportsResultReuse(version string) bool {
-	return version != "Athena engine version 2"
+	return EffectiveEngineVersion(version) == EffectiveEngineVersionAthenaV3
 }
 
 func (c *API) EffectiveEngineVersion() EffectiveEngineVersion {

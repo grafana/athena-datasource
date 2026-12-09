@@ -44,7 +44,7 @@ export class DataSource extends DatasourceWithAsyncBackend<AthenaQuery, AthenaDa
   }
 
   workgroupEngineSupportsResultReuse(version: string) {
-    return version !== 'Athena engine version 2';
+    return version === 'Athena engine version 3';
   }
 
   // True when the configured workgroup uses DuckDB; false when no workgroup is set.

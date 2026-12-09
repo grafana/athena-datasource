@@ -219,7 +219,7 @@ export function QueryEditorForm(props: Props) {
             label={
               <p className={styles.collapseTitle}>
                 Query result reuse{' '}
-                {!resultReuseSupported && <span className={styles.optional}>(engine version 3 or later)</span>}
+                {!resultReuseSupported && <span className={styles.optional}>(engine version 3 only)</span>}
               </p>
             }
             isOpen={!!props.query.connectionArgs?.resultReuseEnabled}

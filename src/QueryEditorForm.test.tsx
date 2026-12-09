@@ -6,7 +6,13 @@ import { mockDatasource, mockQuery } from './__mocks__/datasource';
 import '@testing-library/jest-dom';
 import { select } from 'react-select-event';
 import { selectors } from 'tests/selectors';
-import { defaultKey, defaultQuery, QueryEditorFieldType } from 'types';
+import {
+  defaultKey,
+  defaultQuery,
+  EFFECTIVE_ENGINE_VERSION_ATHENA_V3,
+  EFFECTIVE_ENGINE_VERSION_DUCKDB,
+  QueryEditorFieldType,
+} from 'types';
 import * as pluginUi from '@grafana/plugin-ui';
 
 const ds = mockDatasource;
@@ -185,14 +191,14 @@ describe('QueryEditor', () => {
   });
   it('should show an info alert for a DuckDB workgroup', async () => {
     ds.workgroup = 'wg';
-    ds.postResource = jest.fn().mockResolvedValue('DuckDB');
+    ds.postResource = jest.fn().mockResolvedValue(EFFECTIVE_ENGINE_VERSION_DUCKDB);
     render(<QueryEditorForm {...props} />);
     const alert = await screen.findByTestId(selectors.components.QueryEditor.engineInfo);
     expect(alert).toHaveTextContent('The configured workgroup uses DuckDB. Write queries in DuckDB SQL.');
   });
   it('should show nothing for an Athena v3 workgroup', async () => {
     ds.workgroup = 'wg';
-    ds.postResource = jest.fn().mockResolvedValue('Athena engine version 3');
+    ds.postResource = jest.fn().mockResolvedValue(EFFECTIVE_ENGINE_VERSION_ATHENA_V3);
     render(<QueryEditorForm {...props} />);
     await waitFor(() => expect(ds.postResource).toHaveBeenCalled());
     expect(screen.queryByTestId(selectors.components.QueryEditor.engineInfo)).not.toBeInTheDocument();

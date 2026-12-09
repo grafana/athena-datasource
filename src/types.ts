@@ -2,6 +2,7 @@ import { AwsAuthDataSourceJsonData, AwsAuthDataSourceSecureJsonData, SQLQuery } 
 import { DataSourceSettings, SelectableValue } from '@grafana/data';
 
 export const EFFECTIVE_ENGINE_VERSION_DUCKDB = 'DuckDB';
+export const EFFECTIVE_ENGINE_VERSION_ATHENA_V3 = 'Athena engine version 3';
 
 export enum FormatOptions {
   TimeSeries,

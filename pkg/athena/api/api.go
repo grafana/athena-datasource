@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync/atomic"
 
 	athenatypes "github.com/aws/aws-sdk-go-v2/service/athena/types"
 	"github.com/grafana/athena-datasource/pkg/athena/api/mock"
@@ -47,16 +46,12 @@ var _ Client = &mock.MockAthenaClient{}
 var newAWSConfigProvider = awsauth.NewConfigProvider
 
 type API struct {
-	Client        Client
-	settings      *models.AthenaDataSourceSettings
-	engineVersion *atomic.Pointer[EffectiveEngineVersion]
+	Client   Client
+	settings *models.AthenaDataSourceSettings
 }
 
-func New(ctx context.Context, settings sqlModels.Settings, engineVersion *atomic.Pointer[EffectiveEngineVersion]) (api.AWSAPI, error) {
+func New(ctx context.Context, settings sqlModels.Settings) (api.AWSAPI, error) {
 	athenaSettings := settings.(*models.AthenaDataSourceSettings)
-	if engineVersion == nil {
-		engineVersion = &atomic.Pointer[EffectiveEngineVersion]{}
-	}
 
 	httpClientProvider := sdkhttpclient.NewProvider()
 	httpClientOptions, err := athenaSettings.Config.HTTPClientOptions(ctx)
@@ -93,7 +88,7 @@ func New(ctx context.Context, settings sqlModels.Settings, engineVersion *atomic
 		return nil, backend.DownstreamError(err)
 	}
 
-	return &API{Client: athena.NewFromConfig(cfg), settings: athenaSettings, engineVersion: engineVersion}, nil
+	return &API{Client: athena.NewFromConfig(cfg), settings: athenaSettings}, nil
 }
 
 func (c *API) Execute(ctx context.Context, input *api.ExecuteQueryInput) (*api.ExecuteQueryOutput, error) {
@@ -148,10 +143,6 @@ func (c *API) Status(ctx context.Context, output *api.ExecuteQueryOutput) (*api.
 	})
 	if err != nil {
 		return nil, backend.DownstreamError(fmt.Errorf("%w: %v", api.ErrorExecute, err))
-	}
-	if version := statusResp.QueryExecution.EngineVersion; version != nil && version.EffectiveEngineVersion != nil && c.engineVersion != nil {
-		effectiveVersion := EffectiveEngineVersion(*version.EffectiveEngineVersion)
-		c.engineVersion.Store(&effectiveVersion)
 	}
 
 	var finished bool
@@ -386,17 +377,6 @@ func (c *API) Columns(ctx context.Context, options sqlds.Options) ([]string, err
 
 func workgroupEngineSupportsResultReuse(version string) bool {
 	return EffectiveEngineVersion(version) == EffectiveEngineVersionAthenaV3
-}
-
-func (c *API) EffectiveEngineVersion() EffectiveEngineVersion {
-	if c.engineVersion == nil {
-		return ""
-	}
-	version := c.engineVersion.Load()
-	if version == nil {
-		return ""
-	}
-	return *version
 }
 
 func getExecuteError(err error) error {

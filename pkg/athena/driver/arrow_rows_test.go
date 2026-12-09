@@ -6,6 +6,7 @@ import (
 	"database/sql/driver"
 	"io"
 	"math"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -100,7 +101,10 @@ func TestNewArrowRowsRejectsInvalidTimezone(t *testing.T) {
 
 func TestArrowRows_FrameFromRows(t *testing.T) {
 	m := &athenaclientmock.MockAthenaClient{CalledTimesCountDown: 1, WorkgroupEngineVersion: "DuckDB", ResultStream: arrowFixture(t)}
-	d, err := New(context.Background(), api.NewFake(m, &models.AthenaDataSourceSettings{}))
+	engineVersion := &atomic.Pointer[api.EffectiveEngineVersion]{}
+	duckDB := api.EffectiveEngineVersionDuckDB
+	engineVersion.Store(&duckDB)
+	d, err := New(context.Background(), api.NewFake(m, &models.AthenaDataSourceSettings{}), engineVersion)
 	require.NoError(t, err)
 	db, err := d.OpenDB()
 	require.NoError(t, err)

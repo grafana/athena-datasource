@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync/atomic"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -124,22 +123,6 @@ func Test_Status(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestStatusSharesEffectiveEngineVersion(t *testing.T) {
-	engineVersion := &atomic.Pointer[EffectiveEngineVersion]{}
-	pollingAPI := &API{
-		Client: &athenaclientmock.MockAthenaClient{
-			CalledTimesCountDown:   1,
-			WorkgroupEngineVersion: string(EffectiveEngineVersionDuckDB),
-		},
-		engineVersion: engineVersion,
-	}
-	resultAPI := &API{engineVersion: engineVersion}
-
-	_, err := pollingAPI.Status(context.Background(), &api.ExecuteQueryOutput{ID: "q"})
-	require.NoError(t, err)
-	assert.Equal(t, EffectiveEngineVersionDuckDB, resultAPI.EffectiveEngineVersion())
 }
 
 func Test_Status_WithoutStateChangeReason(t *testing.T) {
@@ -275,7 +258,7 @@ func TestNew_passesSessionToken(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = New(context.Background(), s, nil)
+	_, err = New(context.Background(), s)
 	require.NoError(t, err)
 	assert.Equal(t, "AQoDYXdzEJr//test-session-token", spy.captured.SessionToken)
 }
@@ -295,7 +278,7 @@ func TestNew_passesGrafanaExternalIDFields(t *testing.T) {
 	s.UsePerDatasourceExternalID = &usePerDS
 	s.GrafanaExternalID = "stackABC-dsUid1"
 
-	_, err = New(context.Background(), s, nil)
+	_, err = New(context.Background(), s)
 	require.NoError(t, err)
 	assert.Equal(t, "stackABC-dsUid1", spy.captured.GrafanaExternalID)
 	require.NotNil(t, spy.captured.UsePerDatasourceExternalID)
@@ -321,7 +304,7 @@ func TestNew_configErrorIsDownstream(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = New(context.Background(), s, nil)
+	_, err = New(context.Background(), s)
 	require.Error(t, err)
 	assert.True(t, backend.IsDownstreamError(err))
 	assert.Contains(t, err.Error(), "AccessDenied")

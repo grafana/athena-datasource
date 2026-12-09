@@ -59,16 +59,16 @@ func (l Loader) LoadSettings(ctx context.Context) sqlModels.Settings {
 }
 
 func (l Loader) LoadAPI(ctx context.Context, settings sqlModels.Settings) (sqlAPI.AWSAPI, error) {
-	return api.New(ctx, settings, l.engineVersion)
+	return api.New(ctx, settings)
 }
 
 func (l Loader) LoadDriver(ctx context.Context, awsapi sqlAPI.AWSAPI) (awsDriver.Driver, error) {
 	// The async driver serves both functions
-	return driver.New(ctx, awsapi)
+	return driver.New(ctx, awsapi, l.engineVersion)
 }
 
 func (l Loader) LoadAsyncDriver(ctx context.Context, awsapi sqlAPI.AWSAPI) (asyncDriver.Driver, error) {
-	return driver.New(ctx, awsapi)
+	return driver.New(ctx, awsapi, l.engineVersion)
 }
 
 func New() *AthenaDatasource {

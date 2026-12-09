@@ -4,8 +4,9 @@ import (
 	"context"
 	"database/sql/driver"
 	"fmt"
-	athenatypes "github.com/aws/aws-sdk-go-v2/service/athena/types"
+	"sync/atomic"
 
+	athenatypes "github.com/aws/aws-sdk-go-v2/service/athena/types"
 	"github.com/grafana/athena-datasource/pkg/athena/api"
 	"github.com/grafana/grafana-aws-sdk/pkg/awsds"
 	sqlAPI "github.com/grafana/grafana-aws-sdk/pkg/sql/api"
@@ -15,13 +16,15 @@ import (
 var _ awsds.AsyncDB = &conn{}
 
 type conn struct {
-	api    *api.API
-	closed bool
+	api           *api.API
+	engineVersion *atomic.Pointer[api.EffectiveEngineVersion]
+	closed        bool
 }
 
-func newConnection(api *api.API) *conn {
+func newConnection(api *api.API, engineVersion *atomic.Pointer[api.EffectiveEngineVersion]) *conn {
 	return &conn{
-		api: api,
+		api:           api,
+		engineVersion: engineVersion,
 	}
 }
 
@@ -65,7 +68,7 @@ func (c *conn) CancelQuery(ctx context.Context, queryID string) error {
 }
 
 func (c *conn) GetRows(ctx context.Context, queryID string) (driver.Rows, error) {
-	if c.api.EffectiveEngineVersion() == api.EffectiveEngineVersionDuckDB {
+	if version := c.engineVersion.Load(); version != nil && *version == api.EffectiveEngineVersionDuckDB {
 		return NewArrowRows(ctx, c.api.Client, queryID)
 	}
 	return NewRows(ctx, c.api.Client, queryID)

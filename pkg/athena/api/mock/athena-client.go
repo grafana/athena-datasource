@@ -82,9 +82,6 @@ func (m *MockAthenaClient) GetQueryExecution(_ context.Context, input *athena.Ge
 			},
 		}
 	}
-	if m.WorkgroupEngineVersion != "" {
-		output.QueryExecution.EngineVersion = &athenatypes.EngineVersion{EffectiveEngineVersion: aws.String(m.WorkgroupEngineVersion)}
-	}
 	return output, nil
 }
 

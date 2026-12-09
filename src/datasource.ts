@@ -1,6 +1,6 @@
 import { DataQueryRequest, DataQueryResponse, DataSourceInstanceSettings, ScopedVars } from '@grafana/data';
 import { getTemplateSrv, TemplateSrv } from '@grafana/runtime';
-import { AthenaDataSourceOptions, AthenaQuery } from './types';
+import { AthenaDataSourceOptions, AthenaQuery, EFFECTIVE_ENGINE_VERSION_DUCKDB } from './types';
 import { AthenaVariableSupport } from './variables';
 import { filterSQLQuery, applySQLTemplateVariables } from '@grafana/aws-sdk';
 import { DatasourceWithAsyncBackend } from '@grafana/plugin-ui';
@@ -49,7 +49,7 @@ export class DataSource extends DatasourceWithAsyncBackend<AthenaQuery, AthenaDa
 
   // True when the configured workgroup uses DuckDB; false when no workgroup is set.
   async isDuckDBEngine(): Promise<boolean> {
-    return !!this.workgroup && (await this.getCachedWorkgroupEngineVersion()) === 'DuckDB';
+    return !!this.workgroup && (await this.getCachedWorkgroupEngineVersion()) === EFFECTIVE_ENGINE_VERSION_DUCKDB;
   }
 
   private async getCachedWorkgroupEngineVersion() {

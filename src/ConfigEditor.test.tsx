@@ -85,6 +85,43 @@ describe('ConfigEditor', () => {
     });
   });
 
+  it('should show the output location warning for DuckDB', async () => {
+    setUpMockBackendServer({
+      put: jest.fn(),
+      post: jest.fn().mockResolvedValue('DuckDB'),
+    });
+
+    render(
+      <ConfigEditor
+        {...props}
+        options={{
+          ...props.options,
+          jsonData: { ...props.options.jsonData, workgroup: 'duckdb-workgroup' },
+        }}
+      />
+    );
+
+    expect(await screen.findByText('Output Location is ignored for DuckDB workgroups.')).toBeInTheDocument();
+  });
+
+  it('should hide the output location warning for Athena v3', async () => {
+    const post = jest.fn().mockResolvedValue('Athena engine version 3');
+    setUpMockBackendServer({ put: jest.fn(), post });
+
+    render(
+      <ConfigEditor
+        {...props}
+        options={{
+          ...props.options,
+          jsonData: { ...props.options.jsonData, workgroup: 'athena-v3-workgroup' },
+        }}
+      />
+    );
+
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    expect(screen.queryByText('Output Location is ignored for DuckDB workgroups.')).not.toBeInTheDocument();
+  });
+
   it('should use an output location', async () => {
     setUpMockBackendServer({
       put: jest.fn().mockResolvedValue({ datasource: {} }),

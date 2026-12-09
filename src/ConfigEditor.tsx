@@ -1,6 +1,12 @@
 import React, { FormEvent, useCallback, useEffect, useState } from 'react';
 import { DataSourcePluginOptionsEditorProps, DataSourceSettings, GrafanaTheme2, SelectableValue } from '@grafana/data';
-import { AthenaDataSourceOptions, AthenaDataSourceSecureJsonData, AthenaDataSourceSettings, defaultKey } from './types';
+import {
+  AthenaDataSourceOptions,
+  AthenaDataSourceSecureJsonData,
+  AthenaDataSourceSettings,
+  defaultKey,
+  EFFECTIVE_ENGINE_VERSION_DUCKDB,
+} from './types';
 import { config, getBackendSrv } from '@grafana/runtime';
 import { AwsAuthType, ConfigSelect, ConnectionConfig, Divider } from '@grafana/aws-sdk';
 import { selectors } from 'tests/selectors';
@@ -18,6 +24,7 @@ export function ConfigEditor(props: Props) {
   const resourcesURL = `${baseURL}/resources`;
   const [saved, setSaved] = useState(!!props.options.jsonData.defaultRegion);
   const [externalId, setExternalId] = useState('');
+  const [isDuckDB, setIsDuckDB] = useState(false);
   const styles = useStyles2(getStyles);
 
   const saveOptions = async () => {
@@ -79,6 +86,22 @@ export function ConfigEditor(props: Props) {
       fetchExternalId();
     }
   }, [props.options.jsonData.authType, fetchExternalId]);
+
+  useEffect(() => {
+    const workgroup = props.options.jsonData.workgroup;
+    if (!workgroup) {
+      setIsDuckDB(false);
+      return;
+    }
+    let active = true;
+    getBackendSrv()
+      .post<string>(resourcesURL + '/workgroupEngineVersion', { workgroup })
+      .then((version) => active && setIsDuckDB(version === EFFECTIVE_ENGINE_VERSION_DUCKDB))
+      .catch(() => active && setIsDuckDB(false));
+    return () => {
+      active = false;
+    };
+  }, [props.options.jsonData.workgroup, resourcesURL]);
 
   const onOptionsChange = (options: DataSourceSettings<AthenaDataSourceOptions, AthenaDataSourceSecureJsonData>) => {
     setSaved(false);
@@ -168,7 +191,7 @@ export function ConfigEditor(props: Props) {
             saveOptions={saveOptions}
           />
         </Field>
-        <Alert severity="warning" title="Output Location is ignored for DuckDB workgroups." />
+        {isDuckDB && <Alert severity="warning" title="Output Location is ignored for DuckDB workgroups." />}
         <Field
           label={selectors.components.ConfigEditor.OutputLocation.input}
           description="Optional. If not specified, the default query result location from the Workgroup configuration will be used."

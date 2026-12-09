@@ -1,6 +1,8 @@
 import { AwsAuthDataSourceJsonData, AwsAuthDataSourceSecureJsonData, SQLQuery } from '@grafana/aws-sdk';
 import { DataSourceSettings, SelectableValue } from '@grafana/data';
 
+export const EFFECTIVE_ENGINE_VERSION_DUCKDB = 'DuckDB';
+
 export enum FormatOptions {
   TimeSeries,
   Table,

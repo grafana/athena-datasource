@@ -1,7 +1,13 @@
 import { DataQueryRequest, DataSourceInstanceSettings, dateTime } from '@grafana/data';
 import * as runtime from '@grafana/runtime';
 import { DatasourceWithAsyncBackend } from '@grafana/plugin-ui';
-import { AthenaDataSourceOptions, AthenaQuery, FormatOptions } from 'types';
+import {
+  AthenaDataSourceOptions,
+  AthenaQuery,
+  EFFECTIVE_ENGINE_VERSION_ATHENA_V3,
+  EFFECTIVE_ENGINE_VERSION_DUCKDB,
+  FormatOptions,
+} from 'types';
 import { of } from 'rxjs';
 
 import { DataSource } from './datasource';
@@ -139,16 +145,46 @@ describe('AthenaDatasource', () => {
   });
 
   describe('isResultReuseSupported()', () => {
-    it('should support result reuse if athena engine version is greater than or equal to 3', async () => {
+    it('should support result reuse for Athena engine version 3', async () => {
       const workgroupEngineVersionResponse = await ctx.ds.isResultReuseSupported();
       expect(workgroupEngineVersionResponse).toBeTruthy();
     });
 
-    it('should not support result reuse if athena engine version is 2', async () => {
+    it('should not support result reuse if Athena engine version is 2', async () => {
       ctx.ds.postResource = jest.fn().mockResolvedValue('Athena engine version 2');
 
       const workgroupEngineVersionResponse = await ctx.ds.isResultReuseSupported();
       expect(workgroupEngineVersionResponse).toBeFalsy();
+    });
+
+    it('should not support result reuse for DuckDB', async () => {
+      ctx.ds.postResource = jest.fn().mockResolvedValue(EFFECTIVE_ENGINE_VERSION_DUCKDB);
+
+      const workgroupEngineVersionResponse = await ctx.ds.isResultReuseSupported();
+      expect(workgroupEngineVersionResponse).toBeFalsy();
+    });
+  });
+
+  describe('isDuckDBEngine()', () => {
+    it('should be false for Athena v3', async () => {
+      expect(await ctx.ds.isDuckDBEngine()).toBe(false);
+    });
+
+    it('should be true for DuckDB', async () => {
+      ctx.ds.postResource = jest.fn().mockResolvedValue(EFFECTIVE_ENGINE_VERSION_DUCKDB);
+      expect(await ctx.ds.isDuckDBEngine()).toBe(true);
+    });
+
+    it('should fetch the engine version once for both result reuse and engine check', async () => {
+      await ctx.ds.isResultReuseSupported();
+      await ctx.ds.isDuckDBEngine();
+      expect(ctx.ds.postResource).toHaveBeenCalledTimes(1);
+    });
+
+    it('should be false without fetching when no workgroup is configured', async () => {
+      ctx.ds.workgroup = '';
+      expect(await ctx.ds.isDuckDBEngine()).toBe(false);
+      expect(ctx.ds.postResource).not.toHaveBeenCalled();
     });
   });
 
@@ -223,5 +259,5 @@ function setupColumnsResponse() {
 }
 
 function setupWorkgroupEngineVersionResponse(version?: string) {
-  return version || 'Athena engine version 3';
+  return version || EFFECTIVE_ENGINE_VERSION_ATHENA_V3;
 }

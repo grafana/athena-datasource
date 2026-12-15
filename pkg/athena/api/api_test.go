@@ -313,4 +313,5 @@ func TestNew_configErrorIsDownstream(t *testing.T) {
 func Test_WorkgroupEngineSupportsResultReuse(t *testing.T) {
 	assert.True(t, workgroupEngineSupportsResultReuse("Athena engine version 3"))
 	assert.False(t, workgroupEngineSupportsResultReuse("Athena engine version 2"))
+	assert.False(t, workgroupEngineSupportsResultReuse("DuckDB"))
 }

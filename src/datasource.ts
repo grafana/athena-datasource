@@ -1,6 +1,11 @@
 import { DataQueryRequest, DataQueryResponse, DataSourceInstanceSettings, ScopedVars } from '@grafana/data';
 import { getTemplateSrv, TemplateSrv } from '@grafana/runtime';
-import { AthenaDataSourceOptions, AthenaQuery } from './types';
+import {
+  AthenaDataSourceOptions,
+  AthenaQuery,
+  EFFECTIVE_ENGINE_VERSION_ATHENA_V3,
+  EFFECTIVE_ENGINE_VERSION_DUCKDB,
+} from './types';
 import { AthenaVariableSupport } from './variables';
 import { filterSQLQuery, applySQLTemplateVariables } from '@grafana/aws-sdk';
 import { DatasourceWithAsyncBackend } from '@grafana/plugin-ui';
@@ -14,6 +19,7 @@ export class DataSource extends DatasourceWithAsyncBackend<AthenaQuery, AthenaDa
   defaultDatabase = '';
   workgroup = '';
   resultReuseSupported: boolean | undefined;
+  workgroupEngineVersion: string | undefined;
 
   constructor(
     instanceSettings: DataSourceInstanceSettings<AthenaDataSourceOptions>,
@@ -36,14 +42,26 @@ export class DataSource extends DatasourceWithAsyncBackend<AthenaQuery, AthenaDa
       return this.resultReuseSupported;
     }
 
-    const version = await this.getWorkgroupEngineVersion();
+    const version = await this.getCachedWorkgroupEngineVersion();
     this.resultReuseSupported = this.workgroupEngineSupportsResultReuse(version);
 
     return this.resultReuseSupported;
   }
 
   workgroupEngineSupportsResultReuse(version: string) {
-    return version !== 'Athena engine version 2';
+    return version === EFFECTIVE_ENGINE_VERSION_ATHENA_V3;
+  }
+
+  // True when the configured workgroup uses DuckDB; false when no workgroup is set.
+  async isDuckDBEngine(): Promise<boolean> {
+    return !!this.workgroup && (await this.getCachedWorkgroupEngineVersion()) === EFFECTIVE_ENGINE_VERSION_DUCKDB;
+  }
+
+  private async getCachedWorkgroupEngineVersion() {
+    if (this.workgroupEngineVersion === undefined) {
+      this.workgroupEngineVersion = await this.getWorkgroupEngineVersion();
+    }
+    return this.workgroupEngineVersion;
   }
 
   annotations = annotationSupport;

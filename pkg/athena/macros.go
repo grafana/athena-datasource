@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/grafana/athena-datasource/pkg/athena/api"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/gtime"
 	"github.com/grafana/grafana-plugin-sdk-go/data/sqlutil"
@@ -29,7 +30,35 @@ func parseTime(target, format string) string {
 	}
 }
 
-func parseTimeGroup(query *sqlutil.Query, args []string) (time.Duration, string, error) {
+// parseTimeDuckDB uses strftime patterns.
+func parseTimeDuckDB(target, format string) string {
+	if format != "" && format != timestampFormat {
+		return fmt.Sprintf("strptime(%s,%s)", target, format)
+	}
+	return parseTime(target, format)
+}
+
+// dialect holds engine specific pieces of the macro expansions.
+type dialect struct {
+	parseTime  func(target, format string) string
+	timeGroup  string // args: time expression, interval seconds, interval seconds
+	epochGroup string // args: epoch expression, interval seconds, interval seconds
+}
+
+var (
+	trino = dialect{
+		parseTime:  parseTime,
+		timeGroup:  "FROM_UNIXTIME(FLOOR(TO_UNIXTIME(%s)/%v)*%v)",
+		epochGroup: "FROM_UNIXTIME(FLOOR(%s/%v)*%v)",
+	}
+	duckdb = dialect{
+		parseTime:  parseTimeDuckDB,
+		timeGroup:  "to_timestamp(floor(epoch(%s)/%v)*%v)",
+		epochGroup: "to_timestamp(floor(%s/%v)*%v)",
+	}
+)
+
+func (d dialect) parseTimeGroup(query *sqlutil.Query, args []string) (time.Duration, string, error) {
 	if len(args) < 2 {
 		return 0, "", backend.DownstreamError(errors.WithMessagef(sqlutil.ErrorBadArgumentCount, "macro $__timeGroup needs time column and interval"))
 	}
@@ -41,29 +70,29 @@ func parseTimeGroup(query *sqlutil.Query, args []string) (time.Duration, string,
 
 	timeVar := args[0]
 	if len(args) == 3 {
-		timeVar = parseTime(args[0], args[2])
+		timeVar = d.parseTime(args[0], args[2])
 	}
 
 	return interval, timeVar, nil
 }
 
-func macroTimeGroup(query *sqlutil.Query, args []string) (string, error) {
-	interval, timeVar, err := parseTimeGroup(query, args)
+func (d dialect) macroTimeGroup(query *sqlutil.Query, args []string) (string, error) {
+	interval, timeVar, err := d.parseTimeGroup(query, args)
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("FROM_UNIXTIME(FLOOR(TO_UNIXTIME(%s)/%v)*%v)", timeVar, interval.Seconds(), interval.Seconds()), nil
+	return fmt.Sprintf(d.timeGroup, timeVar, interval.Seconds(), interval.Seconds()), nil
 }
 
-func macroUnixEpochGroup(query *sqlutil.Query, args []string) (string, error) {
-	interval, timeVar, err := parseTimeGroup(query, args)
+func (d dialect) macroUnixEpochGroup(query *sqlutil.Query, args []string) (string, error) {
+	interval, timeVar, err := d.parseTimeGroup(query, args)
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("FROM_UNIXTIME(FLOOR(%s/%v)*%v)", timeVar, interval.Seconds(), interval.Seconds()), nil
+	return fmt.Sprintf(d.epochGroup, timeVar, interval.Seconds(), interval.Seconds()), nil
 }
 
-func macroParseTime(query *sqlutil.Query, args []string) (string, error) {
+func (d dialect) macroParseTime(query *sqlutil.Query, args []string) (string, error) {
 	if len(args) < 1 {
 		return "", backend.DownstreamError(errors.WithMessagef(sqlutil.ErrorBadArgumentCount, "expected at least one argument"))
 	}
@@ -77,10 +106,10 @@ func macroParseTime(query *sqlutil.Query, args []string) (string, error) {
 		timeFormat = args[1]
 	}
 
-	return parseTime(column, timeFormat), nil
+	return d.parseTime(column, timeFormat), nil
 }
 
-func macroTimeFilter(query *sqlutil.Query, args []string) (string, error) {
+func (d dialect) macroTimeFilter(query *sqlutil.Query, args []string) (string, error) {
 	if len(args) < 1 {
 		return "", backend.DownstreamError(errors.WithMessagef(sqlutil.ErrorBadArgumentCount, "expected at least one argument"))
 	}
@@ -95,7 +124,7 @@ func macroTimeFilter(query *sqlutil.Query, args []string) (string, error) {
 	if len(args) > 1 {
 		timeFormat = args[1]
 	}
-	timeVar := parseTime(column, timeFormat)
+	timeVar := d.parseTime(column, timeFormat)
 
 	return fmt.Sprintf("%s BETWEEN TIMESTAMP '%s' AND TIMESTAMP '%s'", timeVar, from, to), nil
 }
@@ -155,19 +184,39 @@ func macroDateFilter(query *sqlutil.Query, args []string) (string, error) {
 	return fmt.Sprintf("%s BETWEEN date '%s' AND date '%s'", column, from, to), nil
 }
 
-var macros = map[string]sqlds.MacroFunc{
-	"dateFilter":      macroDateFilter,
-	"parseTime":       macroParseTime,
-	"unixEpochFilter": macroUnixEpochFilter,
-	"timeFilter":      macroTimeFilter,
-	"rawTimeFrom":     macroRawTimeFrom,
-	"timeFrom":        macroTimeFrom,
-	"timeGroup":       macroTimeGroup,
-	"unixEpochGroup":  macroUnixEpochGroup,
-	"rawTimeTo":       macroRawTimeTo,
-	"timeTo":          macroTimeTo,
+func macrosFor(d dialect) sqlds.Macros {
+	return sqlds.Macros{
+		"dateFilter":      macroDateFilter,
+		"parseTime":       d.macroParseTime,
+		"unixEpochFilter": macroUnixEpochFilter,
+		"timeFilter":      d.macroTimeFilter,
+		"rawTimeFrom":     macroRawTimeFrom,
+		"timeFrom":        macroTimeFrom,
+		"timeGroup":       d.macroTimeGroup,
+		"unixEpochGroup":  d.macroUnixEpochGroup,
+		"rawTimeTo":       macroRawTimeTo,
+		"timeTo":          macroTimeTo,
+	}
 }
 
+var (
+	macrosAthenaV3 = macrosFor(trino)
+	macrosDuckDB   = macrosFor(duckdb)
+)
+
 func (s *AthenaDatasource) Macros() sqlds.Macros {
-	return macros
+	version := s.engineVersion.Load()
+	if version == nil {
+		backend.Logger.Error("effective engine version is unknown")
+		return nil
+	}
+	switch *version {
+	case api.EffectiveEngineVersionAthenaV3:
+		return macrosAthenaV3
+	case api.EffectiveEngineVersionDuckDB:
+		return macrosDuckDB
+	default:
+		backend.Logger.Error("unsupported effective engine version", "version", *version)
+		return nil
+	}
 }

@@ -72,7 +72,7 @@ func TestArrowRows(t *testing.T) {
 	m := &athenaclientmock.MockAthenaClient{ResultStream: arrowFixture(t)}
 	rows, err := NewArrowRows(context.Background(), m, "q")
 	require.NoError(t, err)
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	assert.Equal(t, []string{"i", "u", "s", "ts", "d", "l", "r"}, rows.Columns())
 	assert.Equal(t, "int64", rows.ColumnTypeDatabaseTypeName(0))

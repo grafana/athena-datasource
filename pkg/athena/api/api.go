@@ -323,7 +323,7 @@ func (c *API) WorkgroupEngineVersion(ctx context.Context, options sqlds.Options)
 	}
 	out, err := c.Client.GetWorkGroup(ctx, &athena.GetWorkGroupInput{WorkGroup: aws.String(workgroup)})
 	if err != nil {
-		return "", err
+		return "", backend.DownstreamError(err)
 	}
 
 	return *out.WorkGroup.Configuration.EngineVersion.EffectiveEngineVersion, nil

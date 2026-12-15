@@ -26,7 +26,9 @@ jobs:
   publish-and-deploy:
     name: Publish to Dev Catalog and Deploy
     needs: ci
-    if: github.ref == 'refs/heads/main'
+    # Temporarily disabled Dec 4 2026
+    if: false
+    # if: github.ref == 'refs/heads/main'
     uses: grafana/data-sources-ci-workflows/.github/workflows/cd-dev.yml@main
     permissions:
       attestations: write

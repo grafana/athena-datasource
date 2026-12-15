@@ -25,6 +25,8 @@ permissions: {}
 jobs:
   cd:
     name: CD
+    # Temporarily disabled Dec 4 2026
+    if: false
     uses: grafana/plugin-ci-workflows/.github/workflows/cd.yml@ci-cd-workflows/v12.1.1
     permissions:
       contents: write

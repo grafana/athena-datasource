@@ -240,7 +240,12 @@ export function QueryEditorForm(props: Props) {
               &apos;%Y-%m-%d %H:%M:%S&apos;.
             </Alert>
           )}
-          <SQLEditor query={props.query} onChange={props.onChange} datasource={props.datasource} />
+          <SQLEditor
+            query={props.query}
+            onChange={props.onChange}
+            onRunQuery={props.onRunQuery}
+            datasource={props.datasource}
+          />
         </div>
       </EditorRow>
     </EditorRows>

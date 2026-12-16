@@ -2,14 +2,14 @@ package main
 
 import (
 	"context"
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
-	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
 	"os"
 
 	"github.com/grafana/athena-datasource/pkg/athena"
 	"github.com/grafana/athena-datasource/pkg/athena/routes"
 	"github.com/grafana/grafana-aws-sdk/pkg/awsds"
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/datasource"
+	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 )
 
@@ -33,6 +33,21 @@ func MakeDatasourceFactory() datasource.InstanceFactoryFunc {
 		ds.Completable = s
 		ds.EnableMultipleConnections = true
 		ds.CustomRoutes = routes.New(s).Routes()
-		return ds.NewDatasource(ctx, settings)
+		_, err := ds.NewDatasource(ctx, settings)
+		return &datasourceInstance{AsyncAWSDatasource: ds, athena: s}, err
 	}
+}
+
+// datasourceInstance resolves the workgroup engine before the SDK interpolates macros,
+// since macro functions receive no context of their own.
+type datasourceInstance struct {
+	*awsds.AsyncAWSDatasource
+	athena *athena.AthenaDatasource
+}
+
+func (d *datasourceInstance) QueryData(ctx context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
+	if err := d.athena.ResolveEngine(ctx); err != nil {
+		return nil, err
+	}
+	return d.AsyncAWSDatasource.QueryData(ctx, req)
 }

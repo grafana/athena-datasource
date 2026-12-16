@@ -101,6 +101,12 @@
     "AKIAIOSFODNN",
     "npmPreapprovedPackages",
     "Creds",
-    "struct"
+    "struct",
+    "DuckDB",
+    "duckdb",
+    "Trino",
+    "trino",
+    "strftime",
+    "strptime"
   ]
 }

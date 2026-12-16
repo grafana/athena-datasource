@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"sync/atomic"
 
 	"github.com/grafana/athena-datasource/pkg/athena/api"
 	"github.com/grafana/athena-datasource/pkg/athena/driver"
@@ -29,6 +30,9 @@ type athenaQueryArgs struct {
 
 type AthenaDatasource struct {
 	awsDS datasource.AWSClient
+	// engineVersion caches the configured workgroup's effective engine version.
+	// A nil pointer means it has not been resolved yet.
+	engineVersion atomic.Pointer[api.EffectiveEngineVersion]
 }
 
 type AthenaDatasourceIface interface {
@@ -46,7 +50,9 @@ type AthenaDatasourceIface interface {
 
 // Loader fulfills the datasource.Loader interface from grafana-aws-sdk. This
 // replaces the former approach of passing around functions.
-type Loader struct{}
+type Loader struct {
+	engineVersion *atomic.Pointer[api.EffectiveEngineVersion]
+}
 
 func (l Loader) LoadSettings(ctx context.Context) sqlModels.Settings {
 	return models.New(ctx)
@@ -58,15 +64,33 @@ func (l Loader) LoadAPI(ctx context.Context, settings sqlModels.Settings) (sqlAP
 
 func (l Loader) LoadDriver(ctx context.Context, awsapi sqlAPI.AWSAPI) (awsDriver.Driver, error) {
 	// The async driver serves both functions
-	return driver.New(ctx, awsapi)
+	return driver.New(ctx, awsapi, l.engineVersion)
 }
 
 func (l Loader) LoadAsyncDriver(ctx context.Context, awsapi sqlAPI.AWSAPI) (asyncDriver.Driver, error) {
-	return driver.New(ctx, awsapi)
+	return driver.New(ctx, awsapi, l.engineVersion)
 }
 
-func New() AthenaDatasourceIface {
-	return &AthenaDatasource{awsDS: datasource.New(Loader{})}
+func New() *AthenaDatasource {
+	s := &AthenaDatasource{}
+	s.awsDS = datasource.New(Loader{engineVersion: &s.engineVersion})
+	return s
+}
+
+// ResolveEngine looks up the configured workgroup's effective engine version once per
+// instance so Macros can expand into the matching SQL dialect. It must run before the
+// query is interpolated, which happens before any driver method receives a context.
+func (s *AthenaDatasource) ResolveEngine(ctx context.Context) error {
+	if s.engineVersion.Load() != nil {
+		return nil
+	}
+	version, err := s.WorkgroupEngineVersion(ctx, sqlds.Options{})
+	if err != nil {
+		return err
+	}
+	effectiveVersion := api.EffectiveEngineVersion(version)
+	s.engineVersion.Store(&effectiveVersion)
+	return nil
 }
 
 func (s *AthenaDatasource) Settings(_ context.Context, _ backend.DataSourceInstanceSettings) sqlds.DriverSettings {
@@ -110,8 +134,8 @@ func (s *AthenaDatasource) GetAsyncDB(ctx context.Context, config backend.DataSo
 	return s.awsDS.GetAsyncDB(ctx, config.ID, args)
 }
 
-func (s *AthenaDatasource) Converters() (sc []sqlutil.Converter) {
-	return sc
+func (s *AthenaDatasource) Converters() []sqlutil.Converter {
+	return []sqlutil.Converter{driver.Uint64Converter()}
 }
 
 func (s *AthenaDatasource) getAPI(ctx context.Context, options sqlds.Options) (*api.API, error) {

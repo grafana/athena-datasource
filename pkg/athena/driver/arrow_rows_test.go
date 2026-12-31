@@ -37,6 +37,7 @@ func arrowFixtureWithTimezone(t *testing.T, timezone string) []byte {
 		{Name: "d", Type: &arrow.Decimal128Type{Precision: 10, Scale: 4}, Nullable: true},
 		{Name: "l", Type: arrow.ListOf(arrow.PrimitiveTypes.Int32), Nullable: true},
 		{Name: "r", Type: arrow.StructOf(arrow.Field{Name: "a", Type: arrow.PrimitiveTypes.Int32, Nullable: true}), Nullable: true},
+		{Name: "n", Type: arrow.Null, Nullable: true},
 	}, nil)
 	b := array.NewRecordBuilder(memory.DefaultAllocator, schema)
 	defer b.Release()
@@ -52,6 +53,7 @@ func arrowFixtureWithTimezone(t *testing.T, timezone string) []byte {
 	sb := b.Field(6).(*array.StructBuilder)
 	sb.Append(true)
 	sb.FieldBuilder(0).(*array.Int32Builder).Append(7)
+	b.Field(7).AppendNull()
 	for _, f := range b.Fields() {
 		f.AppendNull()
 	}
@@ -74,19 +76,19 @@ func TestArrowRows(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = rows.Close() }()
 
-	assert.Equal(t, []string{"i", "u", "s", "ts", "d", "l", "r"}, rows.Columns())
+	assert.Equal(t, []string{"i", "u", "s", "ts", "d", "l", "r", "n"}, rows.Columns())
 	assert.Equal(t, "int64", rows.ColumnTypeDatabaseTypeName(0))
-	for i, want := range []string{"sql.NullInt64", "sql.NullString", "sql.NullString", "sql.NullTime", "sql.NullString", "sql.NullString", "sql.NullString"} {
+	for i, want := range []string{"sql.NullInt64", "sql.NullString", "sql.NullString", "sql.NullTime", "sql.NullString", "sql.NullString", "sql.NullString", "sql.NullString"} {
 		assert.Equal(t, want, rows.ColumnTypeScanType(i).String())
 	}
 
-	dest := make([]driver.Value, 7)
+	dest := make([]driver.Value, 8)
 	require.NoError(t, rows.Next(dest))
 	assert.Equal(t, []driver.Value{
-		int64(42), "18446744073709551615", "x", time.Date(2023, 11, 14, 22, 13, 20, 1000, time.UTC), "123.4567", "[1,2]", `{"a":7}`,
+		int64(42), "18446744073709551615", "x", time.Date(2023, 11, 14, 22, 13, 20, 1000, time.UTC), "123.4567", "[1,2]", `{"a":7}`, nil,
 	}, dest)
 	require.NoError(t, rows.Next(dest))
-	assert.Equal(t, make([]driver.Value, 7), dest)
+	assert.Equal(t, make([]driver.Value, 8), dest)
 	assert.Equal(t, io.EOF, rows.Next(dest))
 
 	_, err = NewArrowRows(context.Background(), m, athenaclientmock.FAKE_ERROR)
@@ -119,9 +121,11 @@ func TestArrowRows_FrameFromRows(t *testing.T) {
 	for i, want := range []data.FieldType{
 		data.FieldTypeNullableInt64, data.FieldTypeNullableUint64, data.FieldTypeNullableString,
 		data.FieldTypeNullableTime, data.FieldTypeNullableString, data.FieldTypeNullableString, data.FieldTypeNullableString,
+		data.FieldTypeNullableString,
 	} {
 		assert.Equal(t, want, frame.Fields[i].Type(), frame.Fields[i].Name)
 	}
 	assert.Equal(t, uint64(math.MaxUint64), *frame.Fields[1].At(0).(*uint64))
 	assert.Nil(t, frame.Fields[1].At(1))
+	assert.Nil(t, frame.Fields[7].At(0))
 }

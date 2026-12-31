@@ -144,7 +144,8 @@ func Uint64Converter() sqlutil.Converter {
 // arrowValue converts to a driver.Value. Nested and unhandled types are rendered with
 // the array's ValueStr, which is JSON for nested values.
 func arrowValue(col arrow.Array, i int, timestampLocation *time.Location) driver.Value {
-	if col.IsNull(i) {
+	// Null arrays have no validity bitmap, so IsNull reports false for them.
+	if col.DataType().ID() == arrow.NULL || col.IsNull(i) {
 		return nil
 	}
 	switch a := col.(type) {

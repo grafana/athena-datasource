@@ -59,8 +59,8 @@ The following table describes the available configuration settings.
 | **Endpoint** (optional) | A custom endpoint for the Amazon Athena service. |
 | **Default Region** | The AWS region where your Athena resources are located. |
 | **Data Source** | The Athena data catalog to use. Catalogs are loaded automatically. |
-| **Database** | The database within the selected catalog. |
-| **Workgroup** | The Athena workgroup to use for query execution. |
+| **Database** | The database within the selected catalog. Pick one from the list, or type a name if your IAM role cannot list databases. |
+| **Workgroup** | The Athena workgroup to use for query execution. Pick one from the list, or type a name if your IAM role cannot list workgroups. |
 | **Output Location** (optional) | An S3 bucket to store query execution outputs. If not specified, the default query result location from the workgroup configuration is used. If [Override client-side settings](https://docs.aws.amazon.com/athena/latest/ug/workgroups-settings-override.html) is enabled in the AWS console, this setting is ignored. |
 
 ## Authentication

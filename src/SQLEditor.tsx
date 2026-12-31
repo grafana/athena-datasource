@@ -42,13 +42,23 @@ export default function SQLEditor({ query, datasource, onRunQuery, onChange }: R
   );
 
   return (
-    <SQLCodeEditor
-      query={query.rawSQL}
-      onChange={(rawSQL) => onChange({ ...queryRef.current, rawSQL })}
-      language={{
-        id: 'sql',
-        completionProvider,
+    <div
+      onKeyDownCapture={(e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          onRunQuery?.();
+        }
       }}
-    ></SQLCodeEditor>
+    >
+      <SQLCodeEditor
+        query={query.rawSQL}
+        onChange={(rawSQL) => onChange({ ...queryRef.current, rawSQL })}
+        language={{
+          id: 'sql',
+          completionProvider,
+        }}
+      ></SQLCodeEditor>
+    </div>
   );
 }
